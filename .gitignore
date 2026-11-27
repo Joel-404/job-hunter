@@ -1,0 +1,13 @@
+.env
+.venv/
+jobs.db
+ofertas.csv
+*.log
+__pycache__/
+build/
+dist/
+*.spec
+JobHunter.exe
+*.bak
+backup_v*/
+

@@ -1,0 +1,169 @@
+﻿# ============================================================
+#  Job Hunter - configuracion de perfil (Joel / MJ)
+#  Edita este archivo, no el codigo. Reemplaza solo el bloque que cambies.
+# ============================================================
+
+# Terminos amplios a proposito: el puntaje se encarga de ordenar por ajuste.
+search_terms:
+  - "desarrollador junior"
+  - "programador"
+  - "desarrollador web"
+  - "backend"
+  - "full stack"
+  - "javascript"
+  - "node"
+  - "typescript"
+  - "ai engineer"
+  - "inteligencia artificial"
+  - "llm"
+  - "postgresql"
+
+# Modalidad: remoto siempre pasa. Hibrido o sin dato solo si la ubicacion
+# contiene alguna de estas ciudades. Presencial nunca pasa.
+accept_hybrid_in:
+  - "cali"
+  - "valle del cauca"
+  # - "bogota"   # descomenta cuando decidas mudarte a Bogota
+
+# Ofertas "remotas solo para ciertos paises": aceptar si incluyen alguno de estos
+remote_countries_ok:
+  - "colombia"
+remote_regions_ok:
+  - "latam"
+  - "latin america"
+  - "america latina"
+  - "americas"
+  - "south america"
+  - "sudamerica"
+
+# Ignorar ofertas publicadas hace mas de N dias
+max_age_days: 30
+
+# Puntaje minimo para alertas de Telegram (0-100)
+min_score: 35
+
+stack_keywords:
+  # Lenguajes: JavaScript / TypeScript
+  javascript: 12
+  typescript: 12
+  # Runtime y frameworks Node
+  "node.js": 14
+  nodejs: 14
+  express: 10
+  nestjs: 8
+  fastify: 6
+  "rest api": 8
+  api: 4
+  # Base de datos: PostgreSQL
+  postgresql: 12
+  postgres: 12
+  sql: 8
+  pgvector: 10
+  prisma: 5
+  drizzle: 5
+  supabase: 5
+  # IA engineering
+  "ai engineer": 14
+  "ingeniero de ia": 14
+  llm: 12
+  llms: 12
+  rag: 10
+  embeddings: 8
+  "vector database": 8
+  "base de datos vectorial": 8
+  agentes: 6
+  agents: 6
+  "prompt engineering": 6
+  openai: 8
+  anthropic: 8
+  claude: 6
+  langchain: 8
+  "vercel ai sdk": 8
+  ia: 6
+  ai: 6
+  # Complementos
+  jwt: 6
+  oauth: 5
+  authentication: 5
+  autenticacion: 5
+  git: 3
+  docker: 4
+  python: 3   # frecuente en ofertas de IA; suma poco
+
+# Indicadores de nivel junior (suman)
+junior_keywords:
+  junior: 15
+  jr: 12
+  trainee: 15
+  practicante: 10
+  "sin experiencia": 10
+  "recien egresado": 12
+  "entry level": 12
+  "estudiante": 8
+  "0-2": 6
+  "1 a 2": 6
+
+# Penalizaciones (restan): roles fuera de tu nivel o stack
+penalty_keywords:
+  senior: 25
+  sr: 15
+  "semi senior": 15
+  ssr: 15
+  lead: 20
+  principal: 25
+  architect: 15
+  arquitecto: 15
+  "5+ years": 20
+  "5 anos": 15
+  "staff engineer": 25
+  ".net": 8
+  "c#": 8
+  php: 6
+  ruby: 6
+  cobol: 15
+  sap: 10
+
+# Fuentes activas
+sources:
+  getonboard: true
+  computrabajo: true
+  linkedin: true      # via JobSpy (puede bloquearse con HTTP 429)
+  indeed: true        # via JobSpy
+  # Bolsas de empleo remoto (API publica; filtradas a remoto valido desde Colombia/LatAm)
+  remotive: true
+  remoteok: true
+  jobicy: true
+  himalayas: true
+  workingnomads: true
+  weworkremotely: true
+
+# LinkedIn/Indeed bloquean rapido: pocos terminos amplios
+jobspy_terms:
+  - "desarrollador junior"
+  - "node.js"
+  - "typescript"
+  - "ai engineer"
+jobspy_pause_seconds: [8, 15]
+hours_old: 72
+results_per_term: 15
+
+# Cada cuantos minutos repetir en modo --loop
+interval_minutes: 120
+
+# Experiencia: anos que te sientes capaz de cubrir; cada ano extra pedido resta puntos
+comfortable_years: 2
+penalty_per_extra_year: 6
+
+# LinkedIn: abrir cada aviso para leer descripcion y nivel (mas preciso, pero
+# hace una peticion por oferta y LinkedIn bloquea antes). true / false
+linkedin_fetch_details: true
+
+# Tu nivel de ingles: no piden | basico | intermedio | avanzado
+# Si una oferta pide mas, resta english_penalty_per_level por cada nivel de diferencia
+my_english: "intermedio"
+english_penalty_per_level: 12
+
+# Cobertura: paginas por termino y descripciones de Computrabajo por busqueda
+gob_pages: 2
+ct_pages: 2
+ct_detail_max: 150
