@@ -93,7 +93,8 @@ def make_pred(key: str, v, unk: bool):
     if key == "sen":
         return lambda r: v is None or (r["seniority"] in v if r.get("seniority") else unk)
     if key == "cv":
-        return lambda r: v is None or (r.get("cv") or "").startswith(v)
+        # compara la primera palabra: "Java" no debe incluir "JavaScript"
+        return lambda r: v is None or (r.get("cv") or "").split(" ")[0] == v
     if key == "exp":
         return lambda r: v is None or (r["years"] <= v if r.get("years") is not None else unk)
     return lambda r: v is None or (ENGLISH.index(r["english"]) <= v if r.get("english") else unk)
