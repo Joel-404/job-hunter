@@ -69,6 +69,7 @@ class Job:
     years: int | None = None     # anos de experiencia minimos pedidos
     english: str = ""            # No piden | Basico | Intermedio | Avanzado | "" (sin dato)
     english_inferred: bool = False  # True si se deduce porque la oferta esta en ingles
+    cv: str = ""                 # version de hoja de vida sugerida, p. ej. "JavaScript ES"
 
     @property
     def uid(self) -> str:
@@ -536,6 +537,24 @@ def detect_english(title: str, description: str) -> tuple[str, bool]:
     return ("Avanzado", True) if lang else ("No piden", False)
 
 
+# ------------------------------------------------------------ hoja de vida
+def suggest_cv(job: Job, cfg: dict) -> str:
+    """Que version de la hoja de vida enviar: el enfoque con mas coincidencias
+    (titulo cuenta doble) y el idioma segun lo que pide la oferta."""
+    profiles = cfg.get("cv_profiles") or {}
+    if not profiles:
+        return ""
+    title, body = norm(job.title), norm(job.description)
+    best, best_pts = None, 0
+    for name, kws in profiles.items():
+        pts = sum(4 if has_kw(title, k) else 1 if has_kw(body, k) else 0 for k in kws)
+        if pts > best_pts:
+            best, best_pts = name, pts
+    best = best or cfg.get("cv_default", next(iter(profiles)))
+    lang = "EN" if job.english == "Avanzado" or job.english_inferred else "ES"
+    return f"{best} {lang}"
+
+
 # ---------------------------------------------------------------- scoring
 # Si el titulo no tiene ninguna de estas palabras, no es un rol de desarrollo
 # (p. ej. "Analista de Revenue", "Practicante de Gestion Humana").
@@ -606,6 +625,7 @@ def score_job(job: Job, cfg: dict) -> int:
     modality = {"remote": 15, "hybrid": 8, "onsite": 0, "unknown": 3}.get(job.modality, 0)
 
     job.matched = matched
+    job.cv = suggest_cv(job, cfg)
     return max(0, min(100, round(stack + junior + generic + modality - penalty)))
 
 

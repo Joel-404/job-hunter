@@ -54,6 +54,7 @@ OPTIONS = {
             "Hasta 3 anos": 3, "Hasta 5 anos": 5},
     "eng": {"Cualquiera": None, "No piden": 0, "Hasta basico": 1, "Hasta intermedio": 2,
             "Hasta avanzado": 3},
+    "cv": {"Todas": None, "JavaScript": "JavaScript", "Java": "Java"},
 }
 COUNT_RE = re.compile(r"\s\(\d+\)$")
 
@@ -91,6 +92,8 @@ def make_pred(key: str, v, unk: bool):
                                           else r["status"] == v)
     if key == "sen":
         return lambda r: v is None or (r["seniority"] in v if r.get("seniority") else unk)
+    if key == "cv":
+        return lambda r: v is None or (r.get("cv") or "").startswith(v)
     if key == "exp":
         return lambda r: v is None or (r["years"] <= v if r.get("years") is not None else unk)
     return lambda r: v is None or (ENGLISH.index(r["english"]) <= v if r.get("english") else unk)
@@ -103,7 +106,7 @@ COLUMNS = {
     "salary": "TEXT", "score": "INTEGER", "matched": "TEXT", "description": "TEXT",
     "status": "TEXT DEFAULT 'pendiente'", "first_seen": "TEXT", "last_seen": "TEXT",
     "seniority": "TEXT DEFAULT ''", "years": "INTEGER", "english": "TEXT DEFAULT ''",
-    "english_inferred": "INTEGER DEFAULT 0",
+    "english_inferred": "INTEGER DEFAULT 0", "cv": "TEXT DEFAULT ''",
 }
 
 
@@ -136,23 +139,23 @@ class Store:
             if row:
                 self.con.execute(
                     "UPDATE ofertas SET score=?, matched=?, last_seen=?, seniority=?, years=?, "
-                    "english=?, english_inferred=?, modality=?, "
+                    "english=?, english_inferred=?, modality=?, cv=?, "
                     "description=CASE WHEN ? != '' THEN ? ELSE description END, "
                     "salary=CASE WHEN ? != '' THEN ? ELSE salary END, "
                     "company=CASE WHEN company IN ('N/D', '') THEN ? ELSE company END WHERE uid=?",
                     (j.score, ", ".join(j.matched), now, j.seniority, j.years, j.english,
-                     int(j.english_inferred), j.modality, j.description, j.description[:6000],
+                     int(j.english_inferred), j.modality, j.cv, j.description, j.description[:6000],
                      j.salary, j.salary, j.company, row[0]))
                 return False
             self.con.execute(
                 "INSERT INTO ofertas (uid, fingerprint, source, title, company, location, url, "
                 "modality, posted, salary, score, matched, description, status, first_seen, "
-                "last_seen, seniority, years, english, english_inferred) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "last_seen, seniority, years, english, english_inferred, cv) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (j.uid, j.fingerprint, j.source, j.title, j.company, j.location, j.url,
                  j.modality, j.posted, j.salary, j.score, ", ".join(j.matched),
                  j.description[:6000], "pendiente", now, now, j.seniority, j.years,
-                 j.english, int(j.english_inferred)))
+                 j.english, int(j.english_inferred), j.cv))
             return True
 
     def rescore(self, cfg: dict) -> None:
@@ -170,9 +173,9 @@ class Store:
                 score = h.score_job(j, cfg)
                 self.con.execute(
                     "UPDATE ofertas SET score=?, matched=?, seniority=?, years=?, english=?, "
-                    "english_inferred=?, modality=? WHERE uid=?",
+                    "english_inferred=?, modality=?, cv=? WHERE uid=?",
                     (score, ", ".join(j.matched), j.seniority, j.years, j.english,
-                     int(j.english_inferred), j.modality, uid))
+                     int(j.english_inferred), j.modality, j.cv, uid))
             self.con.commit()
 
     def commit(self) -> None:
@@ -321,6 +324,7 @@ class App(tk.Tk):
         self._combo(flt2, "sen", "Seniority", 16)
         self._combo(flt2, "exp", "Experiencia pedida", 18)
         self._combo(flt2, "eng", "Ingles pedido", 20)
+        self._combo(flt2, "cv", "CV sugerida", 15)
         self.var_unknown = tk.BooleanVar(value=True)
         ttk.Checkbutton(flt2, text="Incluir ofertas que no indican el dato",
                         variable=self.var_unknown, command=self.refresh).pack(side="left", padx=(4, 14))
@@ -330,13 +334,14 @@ class App(tk.Tk):
         body = ttk.PanedWindow(self, orient="vertical")
         body.pack(fill="both", expand=True, padx=20, pady=(0, 16))
         tbl = ttk.Frame(body, style="Panel.TFrame")
-        cols = ("score", "tier", "title", "company", "seniority", "years", "english", "modality",
-                "source", "posted", "status")
+        cols = ("score", "tier", "title", "company", "seniority", "years", "english", "cv",
+                "modality", "source", "posted", "status")
         heads = {"score": "Ajuste", "tier": "Encaje", "title": "Oferta", "company": "Empresa",
-                 "seniority": "Seniority", "years": "Exp.", "english": "Ingles",
+                 "seniority": "Seniority", "years": "Exp.", "english": "Ingles", "cv": "CV",
                  "modality": "Modalidad", "source": "Fuente", "posted": "Publicada", "status": "Estado"}
-        widths = {"score": 58, "tier": 100, "title": 320, "company": 160, "seniority": 78,
-                  "years": 50, "english": 92, "modality": 85, "source": 98, "posted": 90, "status": 82}
+        widths = {"score": 58, "tier": 100, "title": 300, "company": 150, "seniority": 78,
+                  "years": 50, "english": 92, "cv": 105, "modality": 85, "source": 98, "posted": 90,
+                  "status": 82}
         self.tree = ttk.Treeview(tbl, columns=cols, show="headings", selectmode="browse")
         for c in cols:
             self.tree.heading(c, text=heads[c], command=lambda c=c: self.sort_by(c))
@@ -471,13 +476,14 @@ class App(tk.Tk):
             tags = (tier[1],) if r["status"] in ("pendiente", "entrevista") else ("faded",)
             iid = self.tree.insert("", "end", values=(
                 r["score"], tier[1], r["title"], r["company"], r.get("seniority") or "Sin dato",
-                years_label(r.get("years")), english_label(r), MOD_LABEL.get(r["modality"], "?"),
+                years_label(r.get("years")), english_label(r), r.get("cv") or "-",
+                MOD_LABEL.get(r["modality"], "?"),
                 r["source"], (r["posted"] or "")[:16], r["status"]), tags=tags)
             self.by_iid[iid] = r
         if not rows:
             self.tree.insert("", "end", values=(
                 "", "", "Ninguna oferta cumple estos filtros. Mira los numeros entre parentesis "
-                "de cada filtro o pulsa Limpiar filtros.", "", "", "", "", "", "", "", ""),
+                "de cada filtro o pulsa Limpiar filtros.", "", "", "", "", "", "", "", "", ""),
                 tags=("empty",))
         top = sum(1 for r in self.rows if r["score"] >= 70 and r["status"] == "pendiente")
         pend = sum(1 for r in self.rows if r["status"] == "pendiente")
@@ -506,7 +512,8 @@ class App(tk.Tk):
                 MOD_LABEL.get(r["modality"], "?"), r["source"],
                 f"Seniority: {r.get('seniority') or 'no indica'}",
                 f"Experiencia: {years_label(r.get('years'), long=True)}",
-                f"Ingles: {english_label(r, long=True)}"]
+                f"Ingles: {english_label(r, long=True)}",
+                f"Enviar CV: {r.get('cv') or 'cualquiera'}"]
         if r["salary"]:
             meta.append(r["salary"])
         if r["posted"]:
