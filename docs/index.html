@@ -63,6 +63,11 @@ main{padding:12px 12px calc(var(--safe-bot) + 24px);max-width:760px;margin:0 aut
 .tag{font-size:11.5px;background:var(--card);border-radius:6px;padding:2px 7px;color:var(--fg)}
 .tag.src{color:var(--gold)}
 .tag.st{background:#3b4a63}
+.tag.new,.chip.new{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--safe-bot) + 16px);z-index:20;background:var(--card);
+  border:1px solid var(--gold-dk);border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);
+  opacity:0;transform:translateY(12px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
 .tag.cv{border:1px solid var(--gold-dk);background:transparent}
 .detail{display:none;padding:0 12px 12px;border-top:1px solid var(--line)}
 .card.open .detail{display:block}
@@ -160,7 +165,7 @@ const FILTERS = {
   src: {label: "Fuente", opts: [["Todas", null]].concat(Object.entries(SOURCES).map(([k, v]) => [v, k]))},
   cv:  {label: "Hoja de vida sugerida", opts: [["Todas", null], ["JavaScript", "JavaScript"], ["Java", "Java"], ["En espanol", " ES"], ["En ingles", " EN"]]},
 };
-const DEFAULTS = {st: 0, sen: 0, exp: 0, eng: 0, mod: 0, src: 0, cv: 0, min: 35, unk: true, q: ""};
+const DEFAULTS = {st: 0, sen: 0, exp: 0, eng: 0, mod: 0, src: 0, cv: 0, min: 35, unk: true, q: "", onlyNew: false};
 
 // ------------------------------------------------------------------ estado
 const store = {
@@ -171,6 +176,14 @@ let jobs = [], updated = null, sourcesCount = {};
 let statuses = store.get("status", {});
 let f = Object.assign({}, DEFAULTS, store.get("filters", {}));
 let openUid = null;
+let seenAt = store.get("seenAt", null);   // "updated" de los datos que viste en tu visita anterior
+const isNew = (j) => !!seenAt && (j.first_seen || "") > seenAt;
+// nuevas que pasan los demas filtros (el chip no debe prometer ofertas que luego no se ven)
+function newInView(list) {
+  const keep = f.onlyNew; f.onlyNew = false;
+  const ps = preds(null); f.onlyNew = keep;
+  return list.filter((j) => isNew(j) && pass(j, ps)).length;
+}
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -182,6 +195,17 @@ function ageDays(d) {
   if (!d) return 0;
   const t = Date.parse(d.slice(0, 10));
   return isNaN(t) ? 0 : Math.floor((Date.now() - t) / 864e5);
+}
+function ago(iso) {
+  if (!iso) return "-";
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} dias`;
+}
+function toast(msg) {
+  let t = $("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 4500);
 }
 function when(d) {
   const a = ageDays(d);
@@ -206,7 +230,8 @@ function pred(key, idx) {
 }
 function basePred() {
   const q = norm(f.q).trim();
-  return (j) => j.score >= f.min && (!q || norm(`${j.title} ${j.company} ${j.matched}`).includes(q));
+  return (j) => j.score >= f.min && (!f.onlyNew || isNew(j)) &&
+    (!q || norm(`${j.title} ${j.company} ${j.matched}`).includes(q));
 }
 function preds(except) {
   const ps = [basePred()];
@@ -238,13 +263,16 @@ function renderChips() {
   }
   if (f.min !== DEFAULTS.min) chips.push(`<button class="chip on" data-k="min">Ajuste ${f.min}+ &times;</button>`);
   if (!f.unk) chips.push(`<button class="chip on" data-k="unk">Sin desconocidos &times;</button>`);
+  const nNew = newInView(jobs);
+  if (f.onlyNew) chips.unshift(`<button class="chip on" data-k="onlyNew">Solo nuevas &times;</button>`);
+  else if (nNew) chips.unshift(`<button class="chip new" data-quick="onlyNew:1">Nuevas (${nNew})</button>`);
   // atajos utiles
   if (f.sen === 0) chips.push(`<button class="chip" data-quick="sen:1">Solo Junior</button>`);
   if (f.eng === 0) chips.push(`<button class="chip" data-quick="eng:3">Ingles hasta intermedio</button>`);
   if (f.exp === 0) chips.push(`<button class="chip" data-quick="exp:3">Hasta 2 anos</button>`);
   $("quick").innerHTML = chips.join("");
   $("quick").querySelectorAll(".chip").forEach((c) => c.onclick = () => {
-    if (c.dataset.quick) { const [k, v] = c.dataset.quick.split(":"); f[k] = +v; }
+    if (c.dataset.quick) { const [k, v] = c.dataset.quick.split(":"); f[k] = k === "onlyNew" ? true : +v; }
     else f[c.dataset.k] = DEFAULTS[c.dataset.k];
     save(); render();
   });
@@ -253,6 +281,7 @@ function renderChips() {
 function card(j) {
   const t = tierOf(j.score), st = statusOf(j), isOpen = openUid === j.uid;
   const tags = [];
+  if (isNew(j)) tags.push(`<span class="tag new">Nueva</span>`);
   tags.push(`<span class="tag">${esc(j.seniority || "Seniority ?")}</span>`);
   if (j.years != null) tags.push(`<span class="tag">${j.years}+ anos</span>`);
   if (j.english) tags.push(`<span class="tag">Ingles ${esc(j.english)}${j.english_inferred ? "*" : ""}</span>`);
@@ -289,8 +318,7 @@ function render() {
   const ps = preds(null);
   const list = jobs.filter((j) => pass(j, ps));
   const top = jobs.filter((j) => j.score >= 70 && statusOf(j) === "pendiente").length;
-  const upd = updated ? new Date(updated).toLocaleString("es-CO", {dateStyle: "short", timeStyle: "short"}) : "-";
-  $("sub").textContent = `${list.length} en vista · ${top} muy adecuadas · actualizado ${upd}`;
+  $("sub").textContent = `${list.length} en vista · ${top} muy adecuadas · busqueda ${ago(updated)}`;
   $("list").innerHTML = list.length ? list.map(card).join("") :
     `<div class="empty">Ninguna oferta cumple estos filtros.<br>Abre Filtros: cada opcion muestra cuantas ofertas tiene.<br><button class="icon-btn" id="emptyClear">Limpiar filtros</button></div>`;
   const ec = $("emptyClear"); if (ec) ec.onclick = clearAll;
@@ -330,6 +358,20 @@ async function load(force) {
     const r = await fetch("jobs.json" + (force ? "?t=" + Date.now() : ""), {cache: force ? "no-store" : "default"});
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
+    const lastData = store.get("lastData", null);
+    if (lastData && d.updated !== lastData) { seenAt = lastData; store.set("seenAt", seenAt); }
+    if (!lastData) { seenAt = d.updated; store.set("seenAt", seenAt); }
+    store.set("lastData", d.updated);
+    if (force) {
+      const sameBatch = updated === d.updated;
+      const all = (d.jobs || []).filter((j) => seenAt && (j.first_seen || "") > seenAt).length;
+      const vis = newInView(d.jobs || []);
+      toast(sameBatch
+        ? `Sin ofertas nuevas todavia. La ultima busqueda fue ${ago(d.updated)}; corre sola cada hora.`
+        : !all ? `Busqueda actualizada ${ago(d.updated)}, sin ofertas nuevas.`
+        : vis === all ? `${all} ofertas nuevas desde tu ultima visita.`
+        : `${all} ofertas nuevas; ${vis} cumplen tus filtros (las demas tienen ajuste bajo o no coinciden).`);
+    }
     jobs = d.jobs || []; updated = d.updated; sourcesCount = d.sources || {};
     store.set("cache", d);
   } catch (err) {

@@ -48,11 +48,26 @@ def main() -> int:
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     old: dict[str, dict] = {}
+    meta: dict = {}
     if OUT.exists():
         try:
-            old = {r["uid"]: r for r in json.loads(OUT.read_text(encoding="utf-8")).get("jobs", [])}
+            prev = json.loads(OUT.read_text(encoding="utf-8"))
+            old = {r["uid"]: r for r in prev.get("jobs", [])}
+            meta = prev.get("meta", {})
         except (ValueError, KeyError):
-            old = {}
+            old, meta = {}, {}
+
+    # El flujo corre cada hora (GitHub se salta muchas ejecuciones programadas), pero Remotive
+    # pide max. 4 consultas al dia: solo se consulta si pasaron 6 horas desde la ultima.
+    last_remotive = meta.get("remotive_at", "")
+    if last_remotive and _hours_since(last_remotive) < 6:
+        cfg.setdefault("sources", {})["remotive"] = False
+    else:
+        meta["remotive_at"] = now
+
+    # No volver a abrir en Computrabajo las ofertas cuya descripcion ya tenemos.
+    known = {u: r.get("description", "") for u, r in old.items() if r.get("description")}
+    h._known_descriptions = lambda source: {u: dsc for u, dsc in known.items() if u.startswith(source + ":")}
 
     raw = h.collect(cfg)
     uniq: dict[str, h.Job] = {}
@@ -91,6 +106,8 @@ def main() -> int:
         "updated": now,
         "count": len(jobs),
         "sources": dict(Counter(r["source"] for r in jobs)),
+        "new": sum(1 for u in out if u not in old),
+        "meta": meta,
         "jobs": jobs,
     }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     h.log.info("jobs.json: %d ofertas (%d nuevas)", len(jobs), sum(1 for u in out if u not in old))
@@ -101,6 +118,13 @@ def main() -> int:
         for r in sorted(fresh, key=lambda r: -r["score"])[:15]:
             h.telegram_send(h.format_job(_job_for_alert(r)))
     return 0
+
+
+def _hours_since(iso: str) -> float:
+    try:
+        return (datetime.now(timezone.utc) - datetime.fromisoformat(iso)).total_seconds() / 3600
+    except ValueError:
+        return 1e9
 
 
 def _job_for_alert(r: dict) -> h.Job:

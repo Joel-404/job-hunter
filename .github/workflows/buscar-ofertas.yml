@@ -2,9 +2,9 @@ name: Buscar ofertas
 
 on:
   schedule:
-    # 4 veces al dia (6:17, 10:17, 14:17 y 18:17 hora Colombia, UTC-5).
-    # Remotive pide maximo 4 consultas diarias a su API.
-    - cron: "17 11,15,19,23 * * *"
+    # Cada hora. GitHub no garantiza las ejecuciones programadas: con 4 al dia solo corrian
+    # 1 o 2. cloud.py limita Remotive a 1 consulta cada 6 horas (su API pide max. 4 al dia).
+    - cron: "17 * * * *"
   workflow_dispatch: {}   # boton "Run workflow" para buscar a mano
 
 permissions:
