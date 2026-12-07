@@ -45,7 +45,8 @@ ENGLISH = h.ENGLISH_LEVELS  # ["No piden", "Basico", "Intermedio", "Avanzado"]
 # Opciones de cada filtro: etiqueta -> valor que usa el predicado
 OPTIONS = {
     "src": {o: o for o in ["Todas", "getonboard", "computrabajo", "linkedin", "indeed", "remotive",
-                           "remoteok", "jobicy", "himalayas", "workingnomads", "weworkremotely"]},
+                           "remoteok", "jobicy", "himalayas", "workingnomads", "weworkremotely",
+                           "hackernews", "ycombinator"]},
     "mod": {o: o for o in ["Todas", "Remoto", "Hibrido"]},
     "st": {o: o for o in ["Pendientes", "Todas", "aplicada", "entrevista", "descartada"]},
     "sen": {"Todas": None, "Junior": {"Junior"}, "Junior o Mid": {"Junior", "Mid"},

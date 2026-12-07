@@ -70,6 +70,7 @@ class Job:
     english: str = ""            # No piden | Basico | Intermedio | Avanzado | "" (sin dato)
     english_inferred: bool = False  # True si se deduce porque la oferta esta en ingles
     cv: str = ""                 # version de hoja de vida sugerida, p. ej. "JavaScript ES"
+    startup: bool = False        # empresa tipo startup (fuente de startups o lo dice la oferta)
 
     @property
     def uid(self) -> str:
@@ -537,6 +538,22 @@ def detect_english(title: str, description: str) -> tuple[str, bool]:
     return ("Avanzado", True) if lang else ("No piden", False)
 
 
+# ------------------------------------------------------------ startups
+STARTUP_SOURCES = {"hackernews", "ycombinator"}
+_STARTUP_RE = re.compile(  # "trabajamos con startups" no cuenta: solo cuando la empresa lo es
+    r"\b(?:somos|we are|we're|is) (?:an? |una )?(?:[\w-]+ ){0,3}start-?ups?\b"
+    r"|\bstart-?up (?:de|en|based|backed|building|que)\b|\(.{0,20}start-?up"
+    r"|\b(?:early|seed)[\s-]stage\b|\bseries [abc]\b|\bserie [abc]\b|y combinator|\byc [swfx]\d{2}\b"
+    r"|venture[\s-]backed|founding engineer|ingeniero fundador|empresa emergente")
+
+
+def is_startup(job: Job) -> bool:
+    """Fuente de startups (HN, YC) o la oferta se presenta como startup."""
+    if job.source in STARTUP_SOURCES:
+        return True
+    return bool(_STARTUP_RE.search(norm(f"{job.title} {job.description[:4000]}")))
+
+
 # ------------------------------------------------------------ hoja de vida
 def suggest_cv(job: Job, cfg: dict) -> str:
     """Que version de la hoja de vida enviar: el enfoque con mas coincidencias
@@ -626,6 +643,9 @@ def score_job(job: Job, cfg: dict) -> int:
 
     job.matched = matched
     job.cv = suggest_cv(job, cfg)
+    job.startup = job.startup or is_startup(job)
+    if job.startup:
+        generic += cfg.get("startup_bonus", 5)
     return max(0, min(100, round(stack + junior + generic + modality - penalty)))
 
 

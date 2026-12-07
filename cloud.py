@@ -28,7 +28,7 @@ def to_record(j: h.Job) -> dict:
             "location": j.location, "url": j.url, "modality": j.modality, "posted": str(j.posted)[:10],
             "salary": j.salary, "score": j.score, "matched": ", ".join(j.matched),
             "seniority": j.seniority, "years": j.years, "english": j.english,
-            "english_inferred": bool(j.english_inferred), "cv": j.cv,
+            "english_inferred": bool(j.english_inferred), "cv": j.cv, "startup": bool(j.startup),
             "description": j.description[:DESC_CHARS]}
 
 

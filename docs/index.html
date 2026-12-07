@@ -63,6 +63,7 @@ main{padding:12px 12px calc(var(--safe-bot) + 24px);max-width:760px;margin:0 aut
 .tag{font-size:11.5px;background:var(--card);border-radius:6px;padding:2px 7px;color:var(--fg)}
 .tag.src{color:var(--gold)}
 .tag.st{background:#3b4a63}
+.tag.startup{background:#24324a;color:#9cc3ff}
 .tag.new,.chip.new{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(var(--safe-bot) + 16px);z-index:20;background:var(--card);
   border:1px solid var(--gold-dk);border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.4);
@@ -151,7 +152,8 @@ const ENGLISH = ["No piden", "Basico", "Intermedio", "Avanzado"];
 const MOD = {remote: "Remoto", hybrid: "Hibrido", onsite: "Presencial", unknown: "Sin dato", remote_restricted: "Remoto otro pais"};
 const SOURCES = {getonboard: "Get on Board", computrabajo: "Computrabajo", linkedin: "LinkedIn", indeed: "Indeed",
   remotive: "Remotive", remoteok: "Remote OK", jobicy: "Jobicy", himalayas: "Himalayas",
-  workingnomads: "Working Nomads", weworkremotely: "We Work Remotely"};
+  workingnomads: "Working Nomads", weworkremotely: "We Work Remotely",
+  hackernews: "Hacker News (Who is hiring)", ycombinator: "Y Combinator"};
 const TIERS = [[70, "Top", "t1"], [50, "Buena", "t2"], [35, "Posible", "t3"], [0, "Baja", "t4"]];
 const STATUS = ["pendiente", "aplicada", "entrevista", "descartada"];
 
@@ -163,9 +165,10 @@ const FILTERS = {
   eng: {label: "Ingles pedido", opts: [["Cualquiera", null], ["No piden", 0], ["Hasta basico", 1], ["Hasta intermedio", 2], ["Hasta avanzado", 3]]},
   mod: {label: "Modalidad", opts: [["Todas", null], ["Remoto", "remote"], ["Hibrido", "hybrid"]]},
   src: {label: "Fuente", opts: [["Todas", null]].concat(Object.entries(SOURCES).map(([k, v]) => [v, k]))},
+  biz: {label: "Tipo de empresa", opts: [["Todas", null], ["Solo startups", true]]},
   cv:  {label: "Hoja de vida sugerida", opts: [["Todas", null], ["JavaScript", "JavaScript"], ["Java", "Java"], ["En espanol", " ES"], ["En ingles", " EN"]]},
 };
-const DEFAULTS = {st: 0, sen: 0, exp: 0, eng: 0, mod: 0, src: 0, cv: 0, min: 35, unk: true, q: "", onlyNew: false};
+const DEFAULTS = {st: 0, sen: 0, exp: 0, eng: 0, mod: 0, src: 0, biz: 0, cv: 0, min: 35, unk: true, q: "", onlyNew: false};
 
 // ------------------------------------------------------------------ estado
 const store = {
@@ -225,6 +228,7 @@ function pred(key, idx) {
     case "eng": return (j) => j.english ? ENGLISH.indexOf(j.english) <= v : unk;
     case "mod": return (j) => j.modality === v;
     case "src": return (j) => j.source === v;
+    case "biz": return (j) => !!j.startup;
     case "cv":  return (j) => v.startsWith(" ") ? (j.cv || "").endsWith(v.trim()) : (j.cv || "").split(" ")[0] === v;
   }
 }
@@ -267,6 +271,7 @@ function renderChips() {
   if (f.onlyNew) chips.unshift(`<button class="chip on" data-k="onlyNew">Solo nuevas &times;</button>`);
   else if (nNew) chips.unshift(`<button class="chip new" data-quick="onlyNew:1">Nuevas (${nNew})</button>`);
   // atajos utiles
+  if (f.biz === 0) chips.push(`<button class="chip" data-quick="biz:1">Startups</button>`);
   if (f.sen === 0) chips.push(`<button class="chip" data-quick="sen:1">Solo Junior</button>`);
   if (f.eng === 0) chips.push(`<button class="chip" data-quick="eng:3">Ingles hasta intermedio</button>`);
   if (f.exp === 0) chips.push(`<button class="chip" data-quick="exp:3">Hasta 2 anos</button>`);
@@ -282,6 +287,7 @@ function card(j) {
   const t = tierOf(j.score), st = statusOf(j), isOpen = openUid === j.uid;
   const tags = [];
   if (isNew(j)) tags.push(`<span class="tag new">Nueva</span>`);
+  if (j.startup) tags.push(`<span class="tag startup">Startup</span>`);
   tags.push(`<span class="tag">${esc(j.seniority || "Seniority ?")}</span>`);
   if (j.years != null) tags.push(`<span class="tag">${j.years}+ anos</span>`);
   if (j.english) tags.push(`<span class="tag">Ingles ${esc(j.english)}${j.english_inferred ? "*" : ""}</span>`);
